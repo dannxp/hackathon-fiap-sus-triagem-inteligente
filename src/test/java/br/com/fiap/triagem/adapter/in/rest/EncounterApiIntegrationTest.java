@@ -1,6 +1,5 @@
 package br.com.fiap.triagem.adapter.in.rest;
 
-import br.com.fiap.triagem.domain.model.EncounterStatus;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -38,71 +37,76 @@ class EncounterApiIntegrationTest {
 
     @Test
     void registersEncounterReviewsPriorityRecordsAuditAndAdvancesStatus() throws Exception {
-        MvcResult created = mockMvc.perform(post("/api/v1/encounters")
+        MvcResult created = mockMvc.perform(post("/api/v1/atendimentos")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "patientReference": "demo-001",
-                                  "chiefComplaint": "Queixa fictícia",
-                                  "assessmentSignals": ["PRIORITY_REVIEW"]
+                                  "referenciaPaciente": "demo-001",
+                                  "queixaPrincipal": "Queixa fictícia",
+                                  "sinaisAvaliacao": ["REVISAR_PRIORIDADE"]
                                 }
                                 """))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.suggestedPriority").value("P2"))
-                .andExpect(jsonPath("$.priority").value("P2"))
-                .andExpect(jsonPath("$.status").value("WAITING"))
+                .andExpect(jsonPath("$.prioridadeSugerida").value("P2"))
+                .andExpect(jsonPath("$.prioridade").value("P2"))
+                .andExpect(jsonPath("$.situacao").value("AGUARDANDO"))
+                .andExpect(jsonPath("$.referenciaPaciente").value("demo-001"))
+                .andExpect(jsonPath("$.patientReference").doesNotExist())
                 .andReturn();
 
         JsonNode encounter = objectMapper.readTree(created.getResponse().getContentAsString());
         String id = encounter.get("id").asText();
 
-        MvcResult lowerPriorityCreated = mockMvc.perform(post("/api/v1/encounters")
+        MvcResult lowerPriorityCreated = mockMvc.perform(post("/api/v1/atendimentos")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "patientReference": "demo-003",
-                                  "chiefComplaint": "Outra queixa fictícia",
-                                  "assessmentSignals": []
+                                  "referenciaPaciente": "demo-003",
+                                  "queixaPrincipal": "Outra queixa fictícia",
+                                  "sinaisAvaliacao": []
                                 }
                                 """))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.priority").value("P3"))
+                .andExpect(jsonPath("$.prioridade").value("P3"))
                 .andReturn();
         String lowerPriorityId = objectMapper.readTree(lowerPriorityCreated.getResponse().getContentAsString())
                 .get("id").asText();
 
-        mockMvc.perform(get("/api/v1/encounters/queue"))
+        mockMvc.perform(get("/api/v1/atendimentos/fila"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(id))
                 .andExpect(jsonPath("$[1].id").value(lowerPriorityId));
 
-        mockMvc.perform(put("/api/v1/encounters/{id}/priority", id)
+        mockMvc.perform(put("/api/v1/atendimentos/{id}/prioridade", id)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "priority": "P1",
-                                  "reviewerReference": "profissional-demo",
-                                  "reason": "Revisão fictícia"
+                                  "prioridade": "P1",
+                                  "referenciaProfissional": "profissional-demo",
+                                  "motivo": "Revisão fictícia"
                                 }
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.suggestedPriority").value("P2"))
-                .andExpect(jsonPath("$.priority").value("P1"));
+                .andExpect(jsonPath("$.prioridadeSugerida").value("P2"))
+                .andExpect(jsonPath("$.prioridade").value("P1"));
 
-        mockMvc.perform(get("/api/v1/encounters/{id}/priority-reviews", id))
+        mockMvc.perform(get("/api/v1/atendimentos/{id}/revisoes-prioridade", id))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].previousPriority").value("P2"))
-                .andExpect(jsonPath("$[0].newPriority").value("P1"))
-                .andExpect(jsonPath("$[0].reason").value("Revisão fictícia"));
+                .andExpect(jsonPath("$[0].prioridadeAnterior").value("P2"))
+                .andExpect(jsonPath("$[0].novaPrioridade").value("P1"))
+                .andExpect(jsonPath("$[0].motivo").value("Revisão fictícia"));
 
-        mockMvc.perform(patch("/api/v1/encounters/{id}/status", id)
+        mockMvc.perform(patch("/api/v1/atendimentos/{id}/situacao", id)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(
-                                new EncounterController.ChangeStatusRequest(EncounterStatus.IN_SERVICE))))
+                        .content("""
+                                {
+                                  "situacao": "EM_ATENDIMENTO"
+                                }
+                                """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("IN_SERVICE"));
+                .andExpect(jsonPath("$.situacao").value("EM_ATENDIMENTO"));
 
-        mockMvc.perform(get("/api/v1/encounters/queue"))
+        mockMvc.perform(get("/api/v1/atendimentos/fila"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
                 .andExpect(jsonPath("$.length()").value(1))
@@ -111,13 +115,13 @@ class EncounterApiIntegrationTest {
 
     @Test
     void rejectsInvalidStatusTransitionWithConflict() throws Exception {
-        MvcResult created = mockMvc.perform(post("/api/v1/encounters")
+        MvcResult created = mockMvc.perform(post("/api/v1/atendimentos")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "patientReference": "demo-002",
-                                  "chiefComplaint": "Queixa fictícia",
-                                  "assessmentSignals": []
+                                  "referenciaPaciente": "demo-002",
+                                  "queixaPrincipal": "Queixa fictícia",
+                                  "sinaisAvaliacao": []
                                 }
                                 """))
                 .andExpect(status().isCreated())
@@ -126,32 +130,51 @@ class EncounterApiIntegrationTest {
         String id = objectMapper.readTree(created.getResponse().getContentAsString())
                 .get("id").asText();
 
-        mockMvc.perform(patch("/api/v1/encounters/{id}/status", id)
+        mockMvc.perform(patch("/api/v1/atendimentos/{id}/situacao", id)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(
-                                new EncounterController.ChangeStatusRequest(EncounterStatus.COMPLETED))))
+                        .content("""
+                                {
+                                  "situacao": "CONCLUIDO"
+                                }
+                                """))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").exists());
+                .andExpect(jsonPath("$.mensagem").exists());
+    }
+
+    @Test
+    void acceptsPortugueseImmediateReviewSignal() throws Exception {
+        mockMvc.perform(post("/api/v1/atendimentos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "referenciaPaciente": "demo-imediato",
+                                  "queixaPrincipal": "Queixa fictícia",
+                                  "sinaisAvaliacao": ["REVISAR_IMEDIATAMENTE"]
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.prioridadeSugerida").value("P1"));
     }
 
     @Test
     void returnsNotFoundForUnknownEncounter() throws Exception {
-        mockMvc.perform(get("/api/v1/encounters/00000000-0000-0000-0000-000000000001"))
-                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/atendimentos/00000000-0000-0000-0000-000000000001"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.mensagem").exists());
     }
 
     @Test
     void rejectsInvalidRegistrationPayload() throws Exception {
-        mockMvc.perform(post("/api/v1/encounters")
+        mockMvc.perform(post("/api/v1/atendimentos")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "patientReference": " ",
-                                  "chiefComplaint": "Queixa fictícia",
-                                  "assessmentSignals": []
+                                  "referenciaPaciente": " ",
+                                  "queixaPrincipal": "Queixa fictícia",
+                                  "sinaisAvaliacao": []
                                 }
                                 """))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").exists());
+                .andExpect(jsonPath("$.mensagem").exists());
     }
 }

@@ -19,8 +19,8 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(InvalidEncounterTransitionException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
-    public ApiError invalidTransition(InvalidEncounterTransitionException exception) {
-        return new ApiError(exception.getMessage());
+    public ApiError invalidTransition() {
+        return new ApiError("Não é possível alterar a situação do atendimento para o valor solicitado.");
     }
 
     @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class})
@@ -29,6 +29,6 @@ public class ApiExceptionHandler {
         return new ApiError("Requisição inválida. Verifique os campos e valores enviados.");
     }
 
-    public record ApiError(String message) {
+    public record ApiError(String mensagem) {
     }
 }

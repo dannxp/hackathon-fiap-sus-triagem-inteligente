@@ -47,31 +47,49 @@ O `docker-compose.yml` usa usuário e senha fixos **somente para desenvolvimento
 Crie um atendimento fictício:
 
 ```powershell
-curl.exe -X POST http://localhost:8080/api/v1/encounters `
+curl.exe -X POST http://localhost:8080/api/v1/atendimentos `
   -H "Content-Type: application/json" `
-  -d '{\"patientReference\":\"demo-001\",\"chiefComplaint\":\"Exemplo fictício para apresentação\",\"assessmentSignals\":[\"PRIORITY_REVIEW\"]}'
+  -d '{\"referenciaPaciente\":\"demo-001\",\"queixaPrincipal\":\"Exemplo fictício para apresentação\",\"sinaisAvaliacao\":[\"REVISAR_PRIORIDADE\"]}'
 ```
 
-A resposta apresenta `suggestedPriority`, `priority`, `rationale` e `status`. Os sinais são informados pela equipe e apenas mapeados pela regra de demonstração; não são inferidos da queixa.
+A resposta usa campos em português, como `prioridadeSugerida`, `prioridade`, `justificativa` e `situacao`. Os sinais são informados pela equipe e apenas mapeados pela regra de demonstração; não são inferidos da queixa.
+
+Exemplo de resposta:
+
+```json
+{
+  "id": "ef8a3d92-fac5-4e1f-bede-37a7250654df",
+  "referenciaPaciente": "demo-001",
+  "queixaPrincipal": "Exemplo fictício para apresentação",
+  "prioridadeSugerida": "P2",
+  "prioridade": "P2",
+  "justificativa": "Sinal de avaliação prioritária informado; confirmar prioridade com profissional.",
+  "situacao": "AGUARDANDO",
+  "criadoEm": "2026-12-22T18:00:00Z",
+  "atualizadoEm": "2026-12-22T18:00:00Z"
+}
+```
 
 | Operação | Endpoint |
 |---|---|
-| Registrar chegada | `POST /api/v1/encounters` |
-| Consultar fila aguardando, por prioridade e antiguidade | `GET /api/v1/encounters/queue` |
-| Consultar atendimento | `GET /api/v1/encounters/{id}` |
-| Revisar prioridade (motivo e referência do profissional obrigatórios) | `PUT /api/v1/encounters/{id}/priority` |
-| Consultar histórico de revisões | `GET /api/v1/encounters/{id}/priority-reviews` |
-| Atualizar estado (`WAITING` → `IN_SERVICE` → `COMPLETED`) | `PATCH /api/v1/encounters/{id}/status` |
+| Registrar chegada | `POST /api/v1/atendimentos` |
+| Consultar fila aguardando, por prioridade e antiguidade | `GET /api/v1/atendimentos/fila` |
+| Consultar atendimento | `GET /api/v1/atendimentos/{id}` |
+| Revisar prioridade (motivo e referência do profissional obrigatórios) | `PUT /api/v1/atendimentos/{id}/prioridade` |
+| Consultar histórico de revisões | `GET /api/v1/atendimentos/{id}/revisoes-prioridade` |
+| Atualizar situação (`AGUARDANDO` → `EM_ATENDIMENTO` → `CONCLUIDO`) | `PATCH /api/v1/atendimentos/{id}/situacao` |
 
 Exemplo de revisão:
 
 ```json
 {
-  "priority": "P1",
-  "reviewerReference": "profissional-demo-01",
-  "reason": "Reavaliação fictícia para a demonstração"
+  "prioridade": "P1",
+  "referenciaProfissional": "profissional-demo-01",
+  "motivo": "Reavaliação fictícia para a demonstração"
 }
 ```
+
+Para atualizar a situação, envie `{"situacao":"EM_ATENDIMENTO"}` para `PATCH /api/v1/atendimentos/{id}/situacao`.
 
 ## Testes
 

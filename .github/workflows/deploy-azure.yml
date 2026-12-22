@@ -39,6 +39,20 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
+      - name: Check App Service quota
+        id: appservice
+        env:
+          RESOURCE_GROUP: rg-sus-triagem-dev
+          APP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
+        run: |
+          state="$(az webapp show --resource-group "$RESOURCE_GROUP" --name "$APP_NAME" --query state --output tsv)"
+          if [ "$state" = "QuotaExceeded" ]; then
+            echo "::error::The App Service F1 quota is exhausted; deployment was stopped."
+            exit 1
+          fi
+          host="$(az webapp show --resource-group "$RESOURCE_GROUP" --name "$APP_NAME" --query defaultHostName --output tsv)"
+          echo "host=$host" >> "$GITHUB_OUTPUT"
+
       - name: Deploy application
         uses: azure/webapps-deploy@v3
         with:
@@ -46,3 +60,18 @@ jobs:
           package: target/sus-triagem-api-0.0.1-SNAPSHOT.jar
           target-path: /home/site/wwwroot/app.jar
           startup-command: java -jar /home/site/wwwroot/app.jar
+
+      - name: Verify application health
+        env:
+          APP_HOST: ${{ steps.appservice.outputs.host }}
+        run: |
+          url="https://${APP_HOST}/actuator/health"
+          for attempt in $(seq 1 12); do
+            if response="$(curl --silent --fail --max-time 10 "$url")" && [ "$response" = '{"status":"UP"}' ]; then
+              echo "Application health is UP."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::The health endpoint did not return UP after deployment."
+          exit 1

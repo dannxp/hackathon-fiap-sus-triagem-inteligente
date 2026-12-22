@@ -1,0 +1,25 @@
+spring:
+  application:
+    name: sus-triagem-api
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/triagem}
+    username: ${SPRING_DATASOURCE_USERNAME:triagem}
+    password: ${SPRING_DATASOURCE_PASSWORD:triagem}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration/postgresql
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

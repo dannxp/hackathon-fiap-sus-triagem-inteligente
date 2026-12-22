@@ -61,17 +61,26 @@ jobs:
           target-path: /home/site/wwwroot/app.jar
           startup-command: java -jar /home/site/wwwroot/app.jar
 
+      - name: Restart App Service
+        env:
+          RESOURCE_GROUP: rg-sus-triagem-dev
+          APP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
+        run: az webapp restart --resource-group "$RESOURCE_GROUP" --name "$APP_NAME"
+
       - name: Verify application health
         env:
           APP_HOST: ${{ steps.appservice.outputs.host }}
         run: |
-          url="https://${APP_HOST}/actuator/health"
+          health_url="https://${APP_HOST}/actuator/health"
+          queue_url="https://${APP_HOST}/api/v1/atendimentos/fila"
           for attempt in $(seq 1 12); do
-            if response="$(curl --silent --fail --max-time 10 "$url")" && [ "$response" = '{"status":"UP"}' ]; then
-              echo "Application health is UP."
+            if health="$(curl --silent --fail --max-time 10 "$health_url")" &&
+              [ "$health" = '{"status":"UP"}' ] &&
+              curl --silent --fail --max-time 10 "$queue_url" > /dev/null; then
+              echo "Application health and Portuguese API route are available."
               exit 0
             fi
             sleep 10
           done
-          echo "::error::The health endpoint did not return UP after deployment."
+          echo "::error::The health endpoint or Portuguese queue route is unavailable after deployment."
           exit 1

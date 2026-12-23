@@ -74,10 +74,24 @@ Exemplo de resposta:
 |---|---|
 | Registrar chegada | `POST /api/v1/atendimentos` |
 | Consultar fila aguardando, por prioridade e antiguidade | `GET /api/v1/atendimentos/fila` |
+| Consultar resumo da fila aguardando por prioridade atual | `GET /api/v1/atendimentos/fila/resumo` |
 | Consultar atendimento | `GET /api/v1/atendimentos/{id}` |
 | Revisar prioridade (motivo e referência do profissional obrigatórios) | `PUT /api/v1/atendimentos/{id}/prioridade` |
 | Consultar histórico de revisões | `GET /api/v1/atendimentos/{id}/revisoes-prioridade` |
 | Atualizar situação (`AGUARDANDO` → `EM_ATENDIMENTO` → `CONCLUIDO`) | `PATCH /api/v1/atendimentos/{id}/situacao` |
+
+O resumo considera apenas atendimentos `AGUARDANDO`, usa a prioridade atual após revisões e retorna zero para categorias sem itens:
+
+```json
+{
+  "totalAguardando": 2,
+  "quantidadePorPrioridade": {
+    "P1": 1,
+    "P2": 0,
+    "P3": 1
+  }
+}
+```
 
 Exemplo de revisão:
 

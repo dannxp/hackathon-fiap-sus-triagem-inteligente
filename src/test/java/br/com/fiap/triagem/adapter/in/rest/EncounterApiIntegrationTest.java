@@ -142,6 +142,75 @@ class EncounterApiIntegrationTest {
     }
 
     @Test
+    void summarizesWaitingQueueByCurrentPriorityAndExcludesNonWaitingEncounters() throws Exception {
+        MvcResult immediate = mockMvc.perform(post("/api/v1/atendimentos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "referenciaPaciente": "demo-imediato",
+                                  "queixaPrincipal": "Queixa fictícia",
+                                  "sinaisAvaliacao": ["REVISAR_IMEDIATAMENTE"]
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String immediateId = objectMapper.readTree(immediate.getResponse().getContentAsString())
+                .get("id").asText();
+
+        mockMvc.perform(patch("/api/v1/atendimentos/{id}/situacao", immediateId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "situacao": "EM_ATENDIMENTO"
+                                }
+                                """))
+                .andExpect(status().isOk());
+
+        MvcResult priorityReview = mockMvc.perform(post("/api/v1/atendimentos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "referenciaPaciente": "demo-prioridade",
+                                  "queixaPrincipal": "Queixa fictícia",
+                                  "sinaisAvaliacao": ["REVISAR_PRIORIDADE"]
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String priorityReviewId = objectMapper.readTree(priorityReview.getResponse().getContentAsString())
+                .get("id").asText();
+
+        mockMvc.perform(put("/api/v1/atendimentos/{id}/prioridade", priorityReviewId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "prioridade": "P1",
+                                  "referenciaProfissional": "profissional-demo",
+                                  "motivo": "Revisão fictícia"
+                                }
+                                """))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/atendimentos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "referenciaPaciente": "demo-baixa-prioridade",
+                                  "queixaPrincipal": "Queixa fictícia",
+                                  "sinaisAvaliacao": []
+                                }
+                                """))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/v1/atendimentos/fila/resumo"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalAguardando").value(2))
+                .andExpect(jsonPath("$.quantidadePorPrioridade.P1").value(1))
+                .andExpect(jsonPath("$.quantidadePorPrioridade.P2").value(0))
+                .andExpect(jsonPath("$.quantidadePorPrioridade.P3").value(1));
+    }
+
+    @Test
     void acceptsPortugueseImmediateReviewSignal() throws Exception {
         mockMvc.perform(post("/api/v1/atendimentos")
                         .contentType(MediaType.APPLICATION_JSON)

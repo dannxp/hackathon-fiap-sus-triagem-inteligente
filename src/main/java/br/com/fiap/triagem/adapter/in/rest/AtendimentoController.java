@@ -27,7 +27,9 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -72,6 +74,11 @@ public class AtendimentoController {
     @GetMapping("/fila")
     public List<AtendimentoResponse> consultarFila() {
         return listQueue.listWaiting().stream().map(AtendimentoResponse::from).toList();
+    }
+
+    @GetMapping("/fila/resumo")
+    public ResumoFilaResponse resumirFila() {
+        return ResumoFilaResponse.from(listQueue.listWaiting());
     }
 
     @GetMapping("/{id}")
@@ -128,6 +135,19 @@ public class AtendimentoController {
                     encounter.chiefComplaint(), encounter.suggestedPriority(), encounter.priority(),
                     encounter.rationale(), SituacaoAtendimento.deDominio(encounter.status()),
                     encounter.createdAt(), encounter.updatedAt());
+        }
+    }
+
+    public record ResumoFilaResponse(
+            int totalAguardando,
+            Map<Priority, Integer> quantidadePorPrioridade) {
+        static ResumoFilaResponse from(List<Encounter> waiting) {
+            var counts = new EnumMap<Priority, Integer>(Priority.class);
+            for (Priority priority : Priority.values()) {
+                counts.put(priority, 0);
+            }
+            waiting.forEach(encounter -> counts.merge(encounter.priority(), 1, Integer::sum));
+            return new ResumoFilaResponse(waiting.size(), counts);
         }
     }
 
